@@ -105,8 +105,11 @@ def episode_number(filename):
     return None
 
 
+_THROTTLED = re.compile(r"频繁|限流|稍后重试|too many requests", re.I)
+
+
 def _api_error(status, code=None, message="", *, endpoint=""):
-    throttled = status == 429 or bool(re.search(r"频繁|限流|稍后重试|too many requests", message, re.I))
+    throttled = status == 429 or bool(_THROTTLED.search(message))
     transient = throttled or status in (408, 425) or status >= 500
     if throttled:
         reason = "夸克请求受限，请稍后重试"
@@ -141,7 +144,7 @@ def _read_payload(response):
 
 _LOGIN_REJECTION = re.compile(
     r"未登[录陆]|请(?:先|重新)?登[录陆]|(?:登[录陆](?:状态|态)?|cookie)(?:已|已经)?(?:失效|过期|无效)"
-    r"|\b(?:not (?:logged in|login)|login required|(?:session|cookie) (?:expired|invalid))\b", re.I,
+    r"|\b(?:not (?:logged in|login)|login required|require login|(?:session|cookie) (?:expired|invalid))\b", re.I,
 )
 
 
@@ -229,7 +232,9 @@ class QuarkClient:
                 return "valid"
             return "unknown"
         message = payload.get("message")
-        if status in ("200", "400", "403") and isinstance(message, str) and _LOGIN_REJECTION.search(message):
+        if status not in ("200", "400", "403") or not isinstance(message, str) or _THROTTLED.search(message):
+            return "unknown"
+        if _LOGIN_REJECTION.search(message):
             return "invalid"
         return "unknown"
 

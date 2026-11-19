@@ -199,7 +199,7 @@ class TestAPI(unittest.TestCase):
     def test_cookie_probe_reads_one_private_page_even_when_more_files_exist(self):
         api = QuarkClient("fixture")
         for rows in ([], [item("1", "private")]):
-            payload = {"status": 200, "code": 0, "data": {"list": rows}, "metadata": {"_total": 500}}
+            payload = {"status": 200, "code": 0, "data": {"list": rows}, "metadata": {"_total": 500 if rows else 0}}
             response = BytesIO(json.dumps(payload).encode())
             response.status = 200
             with self.subTest(rows=rows), patch.object(api.opener, "open", return_value=response) as opened:
@@ -221,8 +221,10 @@ class TestAPI(unittest.TestCase):
             (200, {"status": 401, "code": 3}, "invalid"),
             (200, {"status": 403, "code": 3, "message": "用户未登录"}, "invalid"),
             (403, {"code": 3, "message": "user not login"}, "invalid"),
+            (200, {"code": 3, "message": "require login [guest]"}, "invalid"),
             (403, {"code": 3, "message": "access denied"}, "unknown"),
             (403, None, "unknown"),
+            (403, {"code": 3, "message": "请求频繁，请重新登录后再试"}, "unknown"),
             (429, {"status": 401, "code": 1}, "unknown"),
             (503, {"code": 1, "message": "user not login"}, "unknown"),
             (200, {"status": 429, "code": 1, "message": "登录请求过于频繁"}, "unknown"),
