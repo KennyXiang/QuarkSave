@@ -1,5 +1,9 @@
+import json
 import unittest
+from io import BytesIO
 from unittest.mock import Mock, patch
+from urllib import parse
+from urllib.error import HTTPError, URLError
 
 from lite.transfer import QuarkClient, TransferError, episode_number, parse_share, run_task
 
@@ -192,6 +196,54 @@ class TestTransfer(unittest.TestCase):
 
 
 class TestAPI(unittest.TestCase):
+    def test_cookie_probe_reads_one_private_page_even_when_more_files_exist(self):
+        api = QuarkClient("fixture")
+        for rows in ([], [item("1", "private")]):
+            payload = {"status": 200, "code": 0, "data": {"list": rows}, "metadata": {"_total": 500}}
+            response = BytesIO(json.dumps(payload).encode())
+            response.status = 200
+            with self.subTest(rows=rows), patch.object(api.opener, "open", return_value=response) as opened:
+                self.assertEqual(api.check_cookie(), "valid")
+                opened.assert_called_once()
+                req = opened.call_args.args[0]
+                url = parse.urlsplit(req.full_url)
+                self.assertEqual((req.method, url.scheme, url.netloc, url.path),
+                                 ("GET", "https", "drive-pc.quark.cn", "/1/clouddrive/file/sort"))
+                query = parse.parse_qs(url.query)
+                self.assertEqual((query["pdir_fid"], query["_page"], query["_size"]), (["0"], ["1"], ["1"]))
+                self.assertEqual(req.get_header("Cookie"), "fixture")
+                self.assertIsNone(req.data)
+
+    def test_cookie_probe_classifies_only_confirmed_login_rejections_as_invalid(self):
+        api = QuarkClient("fixture")
+        cases = [
+            (401, None, "invalid"),
+            (200, {"status": 401, "code": 3}, "invalid"),
+            (200, {"status": 403, "code": 3, "message": "用户未登录"}, "invalid"),
+            (403, {"code": 3, "message": "user not login"}, "invalid"),
+            (403, {"code": 3, "message": "access denied"}, "unknown"),
+            (403, None, "unknown"),
+            (429, {"status": 401, "code": 1}, "unknown"),
+            (503, {"code": 1, "message": "user not login"}, "unknown"),
+            (200, {"status": 429, "code": 1, "message": "登录请求过于频繁"}, "unknown"),
+            (200, {"status": 200, "code": 0, "data": {}}, "unknown"),
+            (200, {"status": 200, "code": 0, "data": {"list": [None]}}, "unknown"),
+            (200, {"data": {"list": []}}, "unknown"),
+            (200, None, "unknown"),
+        ]
+        for status, payload, expected in cases:
+            raw = BytesIO(b"unrecognized response" if payload is None else json.dumps(payload).encode())
+            if status == 200:
+                raw.status = status
+                result = {"return_value": raw}
+            else:
+                result = {"side_effect": HTTPError("https://drive-pc.quark.cn/", status, "", {}, raw)}
+            with self.subTest(status=status, payload=payload), patch.object(api.opener, "open", **result) as opened:
+                self.assertEqual(api.check_cookie(), expected)
+                opened.assert_called_once()
+        with patch.object(api.opener, "open", side_effect=URLError("fixture")):
+            self.assertEqual(api.check_cookie(), "unknown")
+
     def test_share_and_destination_list_request_all_pages(self):
         api = QuarkClient("fixture")
         for source in [True, False]:

@@ -84,6 +84,19 @@ class WebTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/run", {"id": "show-1"}, session)[0], 200)
         self.assertEqual(self.service.writes, [("run", "show-1")])
 
+    def test_cookie_check_is_protected_and_returns_only_status(self):
+        from unittest.mock import Mock
+        self.service.check_cookie = Mock(return_value="valid")
+        session = self.sign_in()
+        for headers, expected in [({}, 401), ({"Cookie": session["Cookie"]}, 403),
+                                  ({**session, "Origin": "http://elsewhere.test"}, 403)]:
+            self.assertEqual(self.call("POST", "/api/check-cookie", {}, headers)[0], expected)
+        self.service.check_cookie.assert_not_called()
+        code, _, body = self.call("POST", "/api/check-cookie", {}, session)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body), {"status": "valid"})
+        self.service.check_cookie.assert_called_once_with()
+
     def test_forged_host_blocked_even_with_session(self):
         self.assertEqual(self.call("GET", "/api/state", headers={**self.sign_in(), "Host": "other.test"})[0], 403)
 

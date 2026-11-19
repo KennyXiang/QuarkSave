@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from lite.config import ConfigStore
 from lite.scheduler import Scheduler
 from lite.service import Service
@@ -41,6 +41,31 @@ class ServiceTests(unittest.TestCase):
         with self.assertRaises(UserError):
             self.service.save_settings({'cookie':'newcookie','window_end':'18:05'})
         self.assertEqual(cfg,self.store.load())
+
+    def test_cookie_check_reads_saved_cookie_without_running_tasks(self):
+        before = self.store.load()
+        with patch('lite.service.QuarkClient') as client:
+            for status in ('valid', 'invalid', 'unknown'):
+                client.return_value.check_cookie.return_value = status
+                self.assertEqual(self.service.check_cookie(), status)
+                client.assert_called_with(before['cookie'])
+        self.assertEqual(self.store.load(), before)
+        self.worker.run_task.assert_not_called()
+
+    def test_unconfigured_cookie_does_not_contact_quark(self):
+        self.store.edit(lambda c: c.update(cookie=''))
+        with patch('lite.service.QuarkClient') as client:
+            self.assertEqual(self.service.check_cookie(), 'missing')
+            client.assert_not_called()
+
+    def test_changed_cookie_discards_stale_result(self):
+        def change_cookie():
+            self.store.edit(lambda c: c.update(cookie='replacement'))
+            return 'valid'
+        with patch('lite.service.QuarkClient') as client:
+            client.return_value.check_cookie.side_effect = change_cookie
+            with self.assertRaises(UserError):
+                self.service.check_cookie()
 
     def test_invalid_edit_keeps_original_subscription(self):
         # Empty or malformed subscription inputs never replace a migrated subscription.

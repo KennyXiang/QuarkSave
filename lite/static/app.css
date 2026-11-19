@@ -98,6 +98,7 @@ legend { color: var(--ink); padding: 0; }
 .settings-form legend { margin-bottom: 8px; }
 .settings-form .columns { margin-top: 14px; }
 .settings-form label + .hint { margin-top: 5px; }
+#check-cookie, #cookie-check-result:not(:empty) { margin-top: 8px; }
 dialog { padding: 0; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 12px; width: min(535px, calc(100% - 28px)); max-height: calc(100dvh - 32px); overflow: auto; box-shadow: 0 16px 64px #14254435; }
 dialog::backdrop { background: #16263b70; }
 .dialog-head, .actions, .fields { padding: 16px 23px; }

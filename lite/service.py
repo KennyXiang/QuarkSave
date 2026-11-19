@@ -1,10 +1,11 @@
 from datetime import datetime
+import threading
 import uuid
 from zoneinfo import ZoneInfo
 
 from .config import clean_string, validate_task
 from .scheduler import validate_window
-from .transfer import TransferError, parse_share
+from .transfer import QuarkClient, TransferError, parse_share
 from .web import UserError
 
 
@@ -12,6 +13,21 @@ class Service:
     def __init__(self, store, scheduler):
         self.store = store
         self.scheduler = scheduler
+        self.cookie_check_lock = threading.Lock()
+
+    def check_cookie(self):
+        if not self.cookie_check_lock.acquire(blocking=False):
+            raise UserError('正在检查已保存的 Cookie，请稍后再试。')
+        try:
+            cookie = self.store.load().get('cookie')
+            if not cookie:
+                return 'missing'
+            status = QuarkClient(cookie).check_cookie()
+            if self.store.load().get('cookie') != cookie:
+                raise UserError('检查期间 Cookie 已更新，请重新检查。')
+            return status
+        finally:
+            self.cookie_check_lock.release()
 
     def snapshot(self):
         cfg = self.store.load()

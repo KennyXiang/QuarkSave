@@ -261,6 +261,9 @@ class _Handler(BaseHTTPRequestHandler):
                 service.save_task(_selected(data, _TASK))
             elif self.path == "/api/settings":
                 service.save_settings(_selected(data, _SETTINGS))
+            elif self.path == "/api/check-cookie":
+                self._json(200, {"status": service.check_cookie()})
+                return
             elif self.path in ("/api/run", "/api/delete"):
                 task_id = data.get("id")
                 if not isinstance(task_id, str) or not task_id:

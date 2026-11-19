@@ -37,6 +37,8 @@
         <fieldset><legend>夸克账号</legend>
           <label>更新 Cookie<input name="cookie" type="password" autocomplete="off" spellcheck="false" maxlength="40000"></label>
           <p class="hint" id="cookie-status"></p>
+          <button class="secondary" type="button" id="check-cookie" disabled>检查已保存的 Cookie</button>
+          <p class="hint" id="cookie-check-result" role="status" aria-live="polite"></p>
         </fieldset>
         <p id="settings-error" class="feedback" role="alert"></p><button class="primary" type="submit">保存设置</button>
       </form>

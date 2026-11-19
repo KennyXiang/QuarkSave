@@ -59,12 +59,22 @@ function setup() {
   const dialog = byId("task-dialog");
   const form = byId("task-form");
   const settingsForm = byId("settings-form");
+  const saveSettings = settingsForm.querySelector('[type="submit"]');
+  const checkCookie = byId("check-cookie");
+  const cookieResult = byId("cookie-check-result");
   const confirmation = byId("delete-dialog");
   const notice = byId("notice");
   let settingsDirty = false;
   let generation = 0;
   let tasksRendered = null;
   let deleteId;
+  let hasCookie = false;
+  let checkingCookie = false;
+  let cookieRevision = 0;
+
+  function updateCheckButton() {
+    checkCookie.disabled = !hasCookie || checkingCookie || Boolean(settingsForm.elements.cookie.value);
+  }
 
   function announce(message) {
     notice.textContent = message;
@@ -170,6 +180,8 @@ function setup() {
     }
     byId("timezone").textContent = "所有订阅共用此时段。时区为 " + s.timezone + "。";
     byId("cookie-status").textContent = s.cookie_set ? "已配置。留空可继续使用当前 Cookie。" : "尚未配置。请填写夸克网盘的 Cookie。";
+    hasCookie = s.cookie_set;
+    updateCheckButton();
   }
   async function refresh() {
     const current = ++generation;
@@ -179,7 +191,7 @@ function setup() {
       csrf = data.csrf;
       render(data);
       byId("add-task").disabled = false;
-      settingsForm.querySelector("button").disabled = false;
+      saveSettings.disabled = false;
     } catch (error) {
       if (current === generation) announce(error.message);
     }
@@ -232,15 +244,45 @@ function setup() {
     announce("订阅已删除。");
     await refresh();
   }));
-  settingsForm.querySelector("button").disabled = true;
+  saveSettings.disabled = true;
+  checkCookie.addEventListener("click", async () => {
+    const revision = cookieRevision;
+    checkingCookie = true;
+    updateCheckButton();
+    cookieResult.textContent = "正在向夸克验证登录状态…";
+    try {
+      const {status} = await request("/api/check-cookie", {});
+      const messages = {
+        valid: "Cookie 有效，已成功访问你的网盘。",
+        invalid: "Cookie 已失效，请重新登录夸克并更新 Cookie。",
+        missing: "尚未保存 Cookie。",
+        unknown: "暂时无法确认登录状态，请稍后再试。",
+      };
+      if (revision === cookieRevision) cookieResult.textContent = messages[status] || messages.unknown;
+    } catch (error) {
+      if (revision === cookieRevision) cookieResult.textContent = error.message;
+    } finally {
+      checkingCookie = false;
+      updateCheckButton();
+    }
+  });
+  settingsForm.elements.cookie.addEventListener("input", () => {
+    cookieRevision++;
+    cookieResult.textContent = settingsForm.elements.cookie.value ? "保存新 Cookie 后即可检查。" : "";
+    updateCheckButton();
+  });
   settingsForm.addEventListener("input", () => { settingsDirty = true; });
   settingsForm.addEventListener("submit", event => {
     event.preventDefault();
-    submit(settingsForm.querySelector("button"), byId("settings-error"), async () => {
+    submit(saveSettings, byId("settings-error"), async () => {
       const settings = Object.fromEntries(new FormData(settingsForm));
       settings.interval_minutes = Number(settings.interval_minutes);
       if (!settings.cookie) delete settings.cookie;
       await request("/api/settings", settings);
+      if (settings.cookie) {
+        cookieRevision++;
+        cookieResult.textContent = "";
+      }
       settingsForm.elements.cookie.value = "";
       settingsDirty = false;
       announce("设置已保存。");

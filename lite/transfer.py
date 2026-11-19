@@ -132,6 +132,19 @@ class _NoRedirect(request.HTTPRedirectHandler):
         return None
 
 
+def _read_payload(response):
+    raw = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise TransferError("夸克响应超过单次读取上限。")
+    return json.loads(raw)
+
+
+_LOGIN_REJECTION = re.compile(
+    r"未登[录陆]|请(?:先|重新)?登[录陆]|(?:登[录陆](?:状态|态)?|cookie)(?:已|已经)?(?:失效|过期|无效)"
+    r"|\b(?:not (?:logged in|login)|login required|(?:session|cookie) (?:expired|invalid))\b", re.I,
+)
+
+
 class QuarkClient:
     def __init__(self, cookie):
         if not isinstance(cookie, str) or not cookie.strip() or re.search(r"[\r\n]", cookie):
@@ -139,19 +152,19 @@ class QuarkClient:
         self.cookie = cookie.strip()
         self.opener = request.build_opener(_NoRedirect())
 
-    def _request(self, method, endpoint, query=None, body=None):
+    def _open(self, method, endpoint, query, body=None):
         params = {"pr": "ucpro", "fr": "pc", **(query or {})}
         url = API_ROOT + endpoint + "?" + parse.urlencode(params)
         req = request.Request(url, method=method,
                               data=json.dumps(body).encode() if body is not None else None,
                               headers={"Cookie": self.cookie, "User-Agent": USER_AGENT,
                                        "Content-Type": "application/json", "Referer": "https://pan.quark.cn/"})
+        return self.opener.open(req, timeout=20)
+
+    def _request(self, method, endpoint, query=None, body=None):
         try:
-            with self.opener.open(req, timeout=20) as response:
-                raw = response.read(MAX_RESPONSE_BYTES + 1)
-                if len(raw) > MAX_RESPONSE_BYTES:
-                    raise TransferError("夸克响应超过单次读取上限。")
-                payload = json.loads(raw)
+            with self._open(method, endpoint, query, body) as response:
+                payload = _read_payload(response)
         except error.HTTPError as exc:
             exc.close()
             if endpoint == "task" and exc.code == 404:
@@ -186,6 +199,39 @@ class QuarkClient:
     def token(self, share_id, password):
         response = self._request("POST", "share/sharepage/token", body={"pwd_id": share_id, "passcode": password})
         return self._field(response, "stoken")
+
+    def check_cookie(self):
+        """Check private-drive access using only the first root-directory entry."""
+        try:
+            try:
+                response = self._open("GET", "file/sort", {"pdir_fid": "0", "_page": 1, "_size": 1})
+            except error.HTTPError as exc:
+                response = exc
+            with response:
+                http_status = response.status
+                if http_status == 401:
+                    return "invalid"
+                if http_status not in (200, 400, 403):
+                    return "unknown"
+                payload = _read_payload(response)
+        except (OSError, http.client.HTTPException, ValueError, TransferError, RecursionError):
+            return "unknown"
+
+        if not isinstance(payload, dict):
+            return "unknown"
+        status = str(payload.get("status", http_status))
+        if status == "401":
+            return "invalid"
+        if http_status == 200 and status == "200" and str(payload.get("code")) == "0":
+            data = payload.get("data")
+            rows = data.get("list") if isinstance(data, dict) else None
+            if isinstance(rows, list) and all(isinstance(row, dict) and row.get("fid") for row in rows):
+                return "valid"
+            return "unknown"
+        message = payload.get("message")
+        if status in ("200", "400", "403") and isinstance(message, str) and _LOGIN_REJECTION.search(message):
+            return "invalid"
+        return "unknown"
 
     def _pages(self, endpoint, query):
         page, files, seen, field_bytes = 1, [], set(), 0
