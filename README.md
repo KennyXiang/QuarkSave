@@ -13,6 +13,12 @@
 - 每次只运行一个转存任务。网络错误按退避间隔重试。提交前会写入恢复记录，收到夸克任务编号后继续跟踪相同编号。确认写入目标目录后才计为成功。回执丢失时至少经过十分钟及两次目录核对，再补存缺少的文件。夸克接口没有幂等键，长时间不可见的已受理任务仍有重复风险。
 - 管理页保留最近检查和异常信息，支持手动重试。Cookie 和管理凭据保存在服务器私有数据目录。更新 Cookie 时应使用同一个夸克账号。
 
+## 后续更新
+
+个人仓库为 `KennyXiang/QuarkSave`，本地 `main` 跟踪 `origin/main`。公开项目保留为 `upstream`，用于查阅和获取上游更新。
+
+部署前先运行 `python3 -m unittest discover -s tests`，将通过测试的改动提交并推送到 `origin/main`。用 `git ls-remote origin refs/heads/main` 核对远端提交号，再用 `git archive <已核对的提交号>` 生成构建上下文，按同一提交号标记镜像。上线后运行 `python3 -m ops.deploy verify` 验证服务。生产 Cookie、管理凭据和订阅数据保存在服务器数据目录。
+
 ## 此次迁移
 
 原容器为 `quark-auto-save`，新容器为 `quark-anime`。旧容器及其原配置单独保留。新版数据目录为服务器上的 `~/quark-anime/data`，包括 `config.json` 与 `state.sqlite`。最新生效窗口记录在配置的 `window` 字段，原 `crontab` 留作迁移核对。备份在 `~/quark-lite-backups`。
