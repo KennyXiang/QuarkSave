@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · 夸克追番</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="login-page">
+  <main class="login-panel">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>夸克追番</div>
+    <h1>登录管理页</h1>
+    <form id="login-form">
+      <label>管理账号<input name="username" autocomplete="username" required autofocus></label>
+      <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="feedback" id="login-error" role="alert"></p>
+      <button class="primary" type="submit">登录</button>
+    </form>
+  </main>
+</body>
+</html>

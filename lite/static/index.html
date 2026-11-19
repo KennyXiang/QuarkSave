@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>订阅管理 · 夸克追番</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="appbar"><div class="appbar-inner">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>夸克追番</div>
+    <nav aria-label="管理页"><a href="#subscriptions" id="nav-subscriptions" aria-current="page">订阅</a><a href="#settings" id="nav-settings">设置</a></nav>
+    <button class="quiet exit" id="logout" type="button">退出登录</button>
+  </div></header>
+  <main class="layout">
+    <p id="notice" role="status" class="notice" hidden></p>
+    <section id="subscriptions" aria-labelledby="list-title">
+      <div class="heading"><div><h1 id="list-title">番剧订阅</h1><p id="schedule-summary" class="subtle">正在读取订阅…</p></div><button class="primary" type="button" id="add-task"><span aria-hidden="true">＋</span> 添加订阅</button></div>
+      <div id="task-list" class="tasks" aria-label="订阅列表"></div>
+      <section id="issues" class="issues" aria-labelledby="issues-title" hidden>
+        <h2 id="issues-title">最近异常</h2><ul id="alert-list"></ul>
+      </section>
+      <details id="history" class="history" hidden><summary>最近检查</summary><ol id="history-list"></ol></details>
+    </section>
+    <section id="settings" aria-labelledby="settings-title" hidden>
+      <div class="heading"><h1 id="settings-title">设置</h1></div>
+      <form id="settings-form" class="settings-form">
+        <fieldset><legend>检查时段</legend>
+          <p class="hint" id="timezone"></p>
+          <div class="columns">
+            <label>开始时间<input type="time" name="window_start" required></label>
+            <label>结束时间<input type="time" name="window_end" required></label>
+            <label>检查间隔（分钟）<input type="number" name="interval_minutes" min="1" step="1" required></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>夸克账号</legend>
+          <label>更新 Cookie<input name="cookie" type="password" autocomplete="off" spellcheck="false" maxlength="40000"></label>
+          <p class="hint" id="cookie-status"></p>
+        </fieldset>
+        <p id="settings-error" class="feedback" role="alert"></p><button class="primary" type="submit">保存设置</button>
+      </form>
+    </section>
+  </main>
+  <dialog id="task-dialog" aria-labelledby="task-title">
+    <form id="task-form">
+      <div class="dialog-head"><h2 id="task-title">添加订阅</h2><button type="button" class="dismiss" data-close aria-label="关闭">×</button></div>
+      <div class="fields">
+        <input name="id" type="hidden">
+        <label>番剧名称<input name="name" required maxlength="180" autofocus></label>
+        <label>夸克分享链接<input type="url" name="share_url" placeholder="https://pan.quark.cn/s/…" required spellcheck="false"></label>
+        <label>转存目录<input name="dest_path" placeholder="/追番/番剧名称" required spellcheck="false"></label>
+        <div class="columns">
+          <label>起始集数<input name="start_episode" type="number" min="0" step="1" required aria-describedby="episode-hint"></label>
+          <label>截止日期（选填）<input type="date" name="enddate"></label>
+        </div>
+        <p class="hint" id="episode-hint">包含起始集，填 0 可转存全部符合条件的视频。</p>
+        <fieldset class="day-set"><legend>检查日期</legend><div id="days" class="days"></div></fieldset>
+        <label class="check"><input type="checkbox" name="enabled">启用自动检查</label>
+        <p id="task-error" class="feedback" role="alert"></p>
+      </div>
+      <div class="actions"><button id="delete-task" class="danger" type="button">删除订阅</button><button class="secondary" data-close type="button">取消</button><button class="primary" type="submit">保存订阅</button></div>
+    </form>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <div class="dialog-head"><h2 id="delete-title">删除订阅？</h2></div>
+    <p id="delete-description" class="delete-description"></p>
+    <p id="delete-error" class="feedback" role="alert"></p>
+    <div class="actions"><button id="cancel-delete" class="secondary">取消</button><button id="confirm-delete" class="danger-fill">删除订阅</button></div>
+  </dialog>
+</body>
+</html>

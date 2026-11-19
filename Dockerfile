@@ -1,29 +1,9 @@
-# 使用官方 Python 镜像作为基础镜像
-FROM python:3.13-alpine
-
-#构建版本
-ARG BUILD_SHA
-ARG BUILD_TAG
-ENV BUILD_SHA=$BUILD_SHA
-ENV BUILD_TAG=$BUILD_TAG
-
-# 设置工作目录
+FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-
-# 将当前目录中的文件添加到工作目录中
-COPY . /app
-
-# 安装依赖
-RUN pip install --no-cache-dir -r requirements.txt && \
-    echo "{\"BUILD_SHA\":\"$BUILD_SHA\", \"BUILD_TAG\":\"$BUILD_TAG\"}" > build.json && \
-    python ./app/_clean_plugins.py && \
-    rm ./app/_clean_plugins.py
-
-# 时区
-ENV TZ="Asia/Shanghai"
-
-# 端口
+COPY lite /app/lite
+COPY LICENSE /app/LICENSE
+RUN chmod -R a+rX /app/lite && chmod a+r /app/LICENSE
+USER 1000:1000
 EXPOSE 5005
-
-# 运行应用程序
-CMD ["python", "./app/run.py"]
+CMD ["python", "-m", "lite"]

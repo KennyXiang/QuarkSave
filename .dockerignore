@@ -1,4 +1,9 @@
-.git
-.github
-__pycache__
-/img
+**
+!lite/
+!lite/**
+!LICENSE
+!Dockerfile
+lite/**/__pycache__/
+lite/**/*.pyc
+**/._*
+**/__pycache__
