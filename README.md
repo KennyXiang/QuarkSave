@@ -59,7 +59,7 @@ ssh -N -L 5005:127.0.0.1:5005 user@your-server
 
 将下面这段提示词复制到具有终端权限的 AI 编程助手（例如 Codex），由它按官方部署文档操作。
 
-> 请帮我部署 QuarkSave（https://github.com/KennyXiang/QuarkSave）。先检查目标机器与 Docker Compose 是否可用，阅读最新版 README 和 compose.yaml，使用 GHCR 镜像以及持久化数据目录。检测已有安装并保留其配置，首次安装使用交互式初始化。管理端口只绑定回环地址，远程通过 SSH 隧道访问。完成后检查容器健康状态和登录页，告诉我访问地址。需要设置密码或夸克 Cookie 时让我在本机终端或管理页面输入，避免把凭据写到聊天、命令历史或 GitHub。
+> 请帮我部署 QuarkSave（<https://github.com/KennyXiang/QuarkSave>）。先检查目标机器与 Docker Compose 是否可用，阅读最新版 README 和 compose.yaml，使用 GHCR 镜像以及持久化数据目录。检测已有安装并保留其配置，首次安装使用交互式初始化。管理端口只绑定回环地址，远程通过 SSH 隧道访问。完成后检查容器健康状态和登录页，告诉我访问地址。需要设置密码或夸克 Cookie 时让我在本机终端或管理页面输入，避免把凭据写到聊天、命令历史或 GitHub。
 
 ## 使用说明
 

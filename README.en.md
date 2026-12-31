@@ -59,7 +59,7 @@ Open [http://127.0.0.1:5005](http://127.0.0.1:5005) and sign in with your config
 
 Copy this prompt into an AI coding assistant with terminal access, such as Codex.
 
-> Help me deploy QuarkSave (https://github.com/KennyXiang/QuarkSave). Check the target machine and Docker Compose availability, read the latest README and compose.yaml, and use the GHCR image with a persistent data directory. Detect existing installations and preserve their configuration. For a new installation, initialize the administrator interactively. Bind the management port to loopback and use an SSH tunnel for remote access. Verify container health and the login page, then give me the access URL. Ask me to enter passwords and Quark Cookies in my local terminal or the management page, keeping credentials out of the chat, shell history and GitHub.
+> Help me deploy QuarkSave (<https://github.com/KennyXiang/QuarkSave>). Check the target machine and Docker Compose availability, read the latest README and compose.yaml, and use the GHCR image with a persistent data directory. Detect existing installations and preserve their configuration. For a new installation, initialize the administrator interactively. Bind the management port to loopback and use an SSH tunnel for remote access. Verify container health and the login page, then give me the access URL. Ask me to enter passwords and Quark Cookies in my local terminal or the management page, keeping credentials out of the chat, shell history and GitHub.
 
 ## Usage
 
