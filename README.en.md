@@ -1,8 +1,10 @@
-# QuarkSave · Quark Anime Subscription
+# QuarkSave · Automated Video Saving for Quark Drive
 
 [简体中文](README.md) · [AGPL-3.0](LICENSE)
 
-A lightweight subscription and scheduled cloud-to-cloud saving service for anime shared through Quark Drive. Configure a share URL, a destination folder, a starting episode and update days. QuarkSave checks for new videos during the configured time window and asks Quark Drive to save them directly.
+A lightweight Quark Drive auto-save tool purpose-built for video media, including movies, TV series, anime and regularly updated video collections.
+
+Configure a share URL, a destination folder, a starting episode and update days. QuarkSave recognizes episode numbers for series. Set the starting episode to 0 for movies and other collections that do not require episode filtering. It checks for new video files during the configured time window and asks Quark Drive to save them directly in the cloud.
 
 QuarkSave is derived from [Cp0204/quark-auto-save](https://github.com/Cp0204/quark-auto-save), based on upstream commit [1c35e96](https://github.com/Cp0204/quark-auto-save/commit/1c35e969332e03980f60c34fc15b2467370bafb2). It retains the original AGPL-3.0 license and Git history. Thanks to the upstream author and contributors.
 
