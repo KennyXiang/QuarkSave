@@ -1,43 +1,111 @@
-# 夸克追番
+# 夸克追番 · QuarkSave
 
-个人用的轻量动漫转存服务。订阅一条夸克分享链接，选择网盘目录、更新日和起始集数，服务在设定的时间窗口内检查新视频。转存由夸克完成，服务器只处理目录和任务元数据。管理页可查看结果、立即检查、修改订阅和更新 Cookie。
+[English](README.en.md) · [AGPL-3.0](LICENSE)
 
-基于 [Cp0204/quark-auto-save](https://github.com/Cp0204/quark-auto-save/tree/1c35e969332e03980f60c34fc15b2467370bafb2) 的夸克接口和现有个人配置重构，保留 AGPL-3.0 许可证。运行时使用 Python 标准库、SQLite 和本地静态文件。
+轻量化的夸克网盘动漫订阅和定时转存服务。通过分享链接、保存目录、起始集数和更新日即可订阅番剧。服务在指定时间窗口内检查更新，并由夸克网盘完成转存。
 
-## 使用
+本项目改自 [Cp0204/quark-auto-save](https://github.com/Cp0204/quark-auto-save)，基于上游提交 [1c35e96](https://github.com/Cp0204/quark-auto-save/commit/1c35e969332e03980f60c34fc15b2467370bafb2) 重构，保留原项目的 AGPL-3.0 许可证及 Git 历史。感谢上游作者与贡献者。
 
-通过原有 SSH 端口转发连接，在浏览器打开 http://127.0.0.1:5005 ，使用原管理账号登录。首次登录请看「订阅」中每部动漫的更新日、保存目录和起始集数。「设置」中可以直接改开始时间、结束时间和间隔。时段按页面显示的时区执行，允许起止时间相同。
+## 主要优化
 
-- 起始集数包含填写的那一集，填 0 会接收所有视频。可以识别数字开头、S01E12、EP12、第十二话等命名。设置了正数时，无法识别集数的视频会跳过。
-- 默认检查链接指向的目录，若分享外层只有一个文件夹，会进入该文件夹。分享包含多季或多种画质时，订阅具体子目录链接可避免混入其他版本。保留原文件名，重复检查会跳过目标目录已有的同名视频。
-- 每次只运行一个转存任务。网络错误按退避间隔重试。提交前会写入恢复记录，收到夸克任务编号后继续跟踪相同编号。确认写入目标目录后才计为成功。回执丢失时至少经过十分钟及两次目录核对，再补存缺少的文件。夸克接口没有幂等键，长时间不可见的已受理任务仍有重复风险。
-- 管理页保留最近检查和异常信息，支持手动重试。Cookie 和管理凭据保存在服务器私有数据目录。更新 Cookie 时应使用同一个夸克账号。
+| 方面 | QuarkSave 的实现 |
+| --- | --- |
+| 资源占用 | Python 标准库、SQLite、原生 HTML/CSS/JS；运行时无额外 pip 依赖，无插件加载 |
+| 订阅管理 | 按视频后缀和集数筛选，直接填写起始集数、更新日和检查时段 |
+| 转存可靠性 | 单工作线程、持久化任务状态、有限退避重试、目标目录去重及异步结果核对 |
+| 账号检查 | 管理页一键验证已保存的 Cookie，区分有效、失效与暂时无法判断 |
+| 安全 | 独立登录、CSRF 防护、同源检查、Cookie 只写；推荐使用回环端口及 SSH 隧道 |
+| 功能精简 | 移除签到、媒体库集成、文件重命名、资源搜索和外部推送；失败记录在管理页 |
 
-## 后续更新
+### 实测资源占用
 
-个人仓库为 `KennyXiang/QuarkSave`，本地 `main` 跟踪 `origin/main`。公开项目保留为 `upstream`，用于查阅和获取上游更新。
+以下是同一台 Azure Linux 虚拟机（2 vCPU、842 MiB 内存）上的迁移实测，使用 Docker 内存统计。
 
-部署前先运行 `python3 -m unittest discover -s tests`，将通过测试的改动提交并推送到 `origin/main`。用 `git ls-remote origin refs/heads/main` 核对远端提交号，再用 `git archive <已核对的提交号>` 生成构建上下文，按同一提交号标记镜像。上线后运行 `python3 -m ops.deploy verify` 验证服务。生产 Cookie、管理凭据和订阅数据保存在服务器数据目录。
+| 指标 | 上游部署 | QuarkSave |
+| --- | ---: | ---: |
+| 空闲内存 | 35.23 MiB | 17.16 MiB（约减少 51%） |
+| Docker 镜像大小 | 104.4 MB | 70.3 MB（约减少 33%） |
 
-## 此次迁移
+一次包含真实定时转存的运行中，新版容器的 cgroup 内存峰值为 49.67 MiB。具体占用取决于任务数量、文件目录规模和网络情况。
 
-原容器为 `quark-auto-save`，新容器为 `quark-anime`。旧容器及其原配置单独保留。新版数据目录为服务器上的 `~/quark-anime/data`，包括 `config.json` 与 `state.sqlite`。最新生效窗口记录在配置的 `window` 字段，原 `crontab` 留作迁移核对。备份在 `~/quark-lite-backups`。
+## 快速开始
 
-迁移器逐条识别本次部署用到的旧正则。遇到无法解释的规则会中止，以免放宽筛选。离线迁移、只读预检、部署验证分别使用以下入口，在服务器的 `~/quark-anime/release` 中运行。
+以下示例适用于 Linux 上的 Docker，需安装 Python 3.9+（用于生成本地配置）。
 
-```sh
-python3 -m lite.config /path/to/original/quark_config.json /path/to/new/config.json
-python3 -m ops.preview ../data/config.json
-python3 -m ops.deploy verify
+```bash
+git clone https://github.com/KennyXiang/QuarkSave.git
+cd QuarkSave
+docker build -t quarksave:local .
 ```
 
-部署使用固定摘要的官方 Python Alpine 镜像，容器以普通 UID 运行，根文件系统只读，移除 Linux capabilities，管理端口只发布到 127.0.0.1。构建镜像后，`python3 -m ops.deploy stage` 在调度关闭的临时容器中验证迁移，`python3 -m ops.deploy activate` 切换到原端口并验证登录和配置。如果切换验证失败，脚本会重新启动原容器。
+首次运行时生成配置。密码会在终端交互输入，配置文件默认权限为 0600。
 
-需要恢复到迁移前的版本时，在服务器执行以下命令。旧版读取其原有配置。切换后在新版编辑过的设置保存在新版数据目录，已转存的视频保留在夸克网盘。
+```bash
+python3 - <<'PY'
+from getpass import getpass
+from lite.config import ConfigStore
 
-```sh
-cd ~/quark-anime/release
-python3 -m ops.deploy rollback
+password = getpass("Admin password: ")
+if not password:
+    raise SystemExit("Admin password must not be empty")
+ConfigStore("./data/config.json").create({
+    "version": 1,
+    "cookie": "",
+    "webui": {"username": "admin", "password": password},
+    "timezone": "Asia/Shanghai",
+    "window": {"start": "20:00", "end": "20:15", "interval_minutes": 5},
+    "tasks": [],
+})
+PY
 ```
 
-本地回归验证使用 `python3 -m unittest discover -s tests`。测试仅使用模拟的夸克接口和本机 HTTP 回环服务。
+启动容器。Linux 宿主机的时区数据库以只读方式挂载。
+
+```bash
+docker run -d --name quarksave --restart unless-stopped \
+  --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
+  --security-opt no-new-privileges:true --memory 96m --cpus 0.5 \
+  -p 127.0.0.1:5005:5005 -e LISTEN_HOST=0.0.0.0 \
+  -v "$PWD/data:/data" \
+  -v /usr/share/zoneinfo:/usr/share/zoneinfo:ro \
+  quarksave:local
+```
+
+如果部署在远程服务器，在本地终端建立 SSH 隧道。
+
+```bash
+ssh -N -L 5005:127.0.0.1:5005 user@your-server
+```
+
+打开 [http://127.0.0.1:5005](http://127.0.0.1:5005)，使用配置时设置的账号登录。在设置页保存自己的夸克网页 Cookie 并检查有效性，然后添加订阅。
+
+## 使用说明
+
+- 起始集数包含填写的那一集，填 0 可接收所有视频。支持数字开头、`S01E12`、`EP12`、`第十二话` 等常见命名。设置正数时，无法识别集数的视频会跳过。
+- 检查分享链接指向的目录，外层仅有一个文件夹时也会检查该文件夹。多季或多画质资源建议直接订阅对应子目录。
+- 转存保留文件名，已有同名视频会跳过。网络异常按退避间隔重试，提交记录保存在 SQLite 中。确认文件出现在目标目录后才计为成功。
+- 若回执丢失，服务至少等待十分钟并核对目录至少两次，再补存仍缺少的文件。夸克接口没有幂等键，极端延迟仍可能造成重复转存。
+- 请合理设置更新日和检查间隔，避免频繁访问夸克接口。仅转存自己有权访问和保存的内容。
+
+## 从上游迁移
+
+```bash
+python3 -m lite.config /path/to/old/quark_config.json ./data/config.json
+python3 -m ops.preview ./data/config.json
+```
+
+迁移器支持单个账号、部分明确的旧集数规则及可转换为单个时间窗口的 cron 表达式。遇到不支持的规则会中止，需要手动核对并在管理页重新配置。迁移前请备份原始配置，预检只读取分享及目标目录。
+
+`data/config.json` 保存账号和订阅，`data/state.sqlite` 保存任务历史及恢复记录。请备份整个 `data` 目录，并妥善保护其中的凭据。构建新镜像后可以停止旧容器，使用相同的数据挂载与启动参数重新启动。仓库内 `ops/deploy.py` 是原个人部署使用的迁移和验收脚本，通用安装请参照快速开始。
+
+## 开发与测试
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+测试使用模拟夸克接口和本地 HTTP 服务。提交更新前建议运行测试，并以 Git 提交号标记部署镜像。
+
+## 许可证与致谢
+
+本项目以 [GNU Affero General Public License v3.0](LICENSE) 发布，保留上游 [Cp0204/quark-auto-save](https://github.com/Cp0204/quark-auto-save) 的许可证、历史及来源信息。QuarkSave 是独立的社区衍生项目，夸克相关接口可能随时变化。
