@@ -1,38 +1,38 @@
-# QuarkSave · 夸克影视自动转存
+# QuarkSave · Automated Video Saving for Quark Drive
 
-[English](README.en.md) · [AGPL-3.0](LICENSE)
+[简体中文](README.zh-CN.md) · [AGPL-3.0](LICENSE)
 
-专为影视视频资源自动转存而特化的轻量版夸克网盘工具，适用于电影、电视剧、动漫及其他持续更新的视频合集。
+A lightweight Quark Drive auto-save tool purpose-built for video media, including movies, TV series, anime and regularly updated video collections.
 
-通过分享链接、保存目录、起始集数和更新日即可建立订阅。针对剧集自动识别集数，电影或其他无需按集筛选的资源可将起始集数设为 0。服务在指定时间窗口内检查新视频，并由夸克网盘完成云端转存。
+Configure a share URL, a destination folder, a starting episode and update days. QuarkSave recognizes episode numbers for series. Set the starting episode to 0 for movies and other collections that do not require episode filtering. It checks for new video files during the configured time window and asks Quark Drive to save them directly in the cloud.
 
-本项目改自 [Cp0204/quark-auto-save](https://github.com/Cp0204/quark-auto-save)，基于上游提交 [1c35e96](https://github.com/Cp0204/quark-auto-save/commit/1c35e969332e03980f60c34fc15b2467370bafb2) 重构，保留原项目的 AGPL-3.0 许可证及 Git 历史。感谢上游作者与贡献者。
+QuarkSave is derived from [Cp0204/quark-auto-save](https://github.com/Cp0204/quark-auto-save), based on upstream commit [1c35e96](https://github.com/Cp0204/quark-auto-save/commit/1c35e969332e03980f60c34fc15b2467370bafb2). It retains the original AGPL-3.0 license and Git history. Thanks to the upstream author and contributors.
 
-## 主要优化
+## Improvements
 
-| 方面 | QuarkSave 的实现 |
+| Area | QuarkSave implementation |
 | --- | --- |
-| 资源占用 | Python 标准库、SQLite、原生 HTML/CSS/JS；运行时无额外 pip 依赖，无插件加载 |
-| 订阅管理 | 按视频后缀和集数筛选，直接填写起始集数、更新日和检查时段 |
-| 转存可靠性 | 单工作线程、持久化任务状态、有限退避重试、目标目录去重及异步结果核对 |
-| 账号检查 | 管理页一键验证已保存的 Cookie，区分有效、失效与暂时无法判断 |
-| 安全 | 独立登录、CSRF 防护、同源检查、Cookie 只写；推荐使用回环端口及 SSH 隧道 |
-| 功能精简 | 移除签到、媒体库集成、文件重命名、资源搜索和外部推送；失败记录在管理页 |
+| Resource usage | Python standard library, SQLite, and plain HTML/CSS/JS; no additional runtime pip dependencies or plugin loading |
+| Subscription management | Filter videos by extension and episode number; configure starting episodes, update days and check windows |
+| Transfer reliability | Single worker, durable job state, bounded retries with backoff, destination deduplication and asynchronous result verification |
+| Account checks | Check the saved Cookie from the dashboard and distinguish valid, expired and inconclusive results |
+| Security | Login, CSRF protection, same-origin validation and write-only Cookie; loopback port and SSH tunnel recommended |
+| Reduced scope | Removed check-ins, media-library integrations, renaming, resource search and external notifications; failure details are shown in the dashboard |
 
-### 实测资源占用
+### Measured resource usage
 
-以下是同一台 Azure Linux 虚拟机（2 vCPU、842 MiB 内存）上的迁移实测，使用 Docker 内存统计。
+These measurements were collected using Docker statistics on the same Azure Linux VM with 2 vCPUs and 842 MiB of RAM.
 
-| 指标 | 上游部署 | QuarkSave |
+| Metric | Upstream deployment | QuarkSave |
 | --- | ---: | ---: |
-| 空闲内存 | 35.23 MiB | 17.16 MiB（约减少 51%） |
-| Docker 镜像大小 | 104.4 MB | 70.3 MB（约减少 33%） |
+| Idle memory | 35.23 MiB | 17.16 MiB (~51% reduction) |
+| Docker image size | 104.4 MB | 70.3 MB (~33% reduction) |
 
-一次包含真实定时转存的运行中，新版容器的 cgroup 内存峰值为 49.67 MiB。具体占用取决于任务数量、文件目录规模和网络情况。
+During a run that included a real scheduled cloud transfer, the new container recorded a cgroup memory peak of 49.67 MiB. Actual usage varies with subscription count, directory size and network conditions.
 
-## Docker Compose 部署
+## Docker Compose installation
 
-镜像托管在 [GitHub Container Registry](https://github.com/KennyXiang/QuarkSave/pkgs/container/quarksave)，支持 Linux amd64 和 arm64。安装 Docker 和 Docker Compose 后，在普通用户终端执行以下命令即可获取部署配置。
+The image is hosted on [GitHub Container Registry](https://github.com/KennyXiang/QuarkSave/pkgs/container/quarksave) for Linux amd64 and arm64. Install Docker and Docker Compose, then run these commands as a regular user.
 
 ```bash
 mkdir -p quarksave
@@ -45,49 +45,49 @@ docker compose run --rm quarksave python -m lite.init
 docker compose up -d --wait
 ```
 
-初始化仅需执行一次，交互设置管理员密码，默认用户名为 `admin`。如需其他时区，初始化命令可追加 `--timezone America/Los_Angeles`。镜像已包含时区数据库。配置和任务记录持久化在 `./data`，Compose 默认限制内存为 96 MiB、CPU 为 0.5 核。
+Run initialization once to set an administrator password interactively. The default username is `admin`. For a different time zone, append `--timezone America/Los_Angeles` to the initialization command. The image includes time zone data. Configuration and job state persist in `./data`, and Compose defaults to a 96 MiB memory limit and 0.5 CPU.
 
-如果部署在远程服务器，在本地终端建立 SSH 隧道。
+For a remote installation, establish an SSH tunnel from your computer.
 
 ```bash
 ssh -N -L 5005:127.0.0.1:5005 user@your-server
 ```
 
-打开 [http://127.0.0.1:5005](http://127.0.0.1:5005)，使用配置时设置的账号登录。在设置页保存自己的夸克网页 Cookie 并检查有效性，然后添加订阅。
+Open [http://127.0.0.1:5005](http://127.0.0.1:5005) and sign in with your configured account. Save and check your own Quark web Cookie in Settings (设置), then add subscriptions in the dashboard (currently in Chinese).
 
-## 让 AI 帮你安装
+## Install with an AI assistant
 
-将下面这段提示词复制到具有终端权限的 AI 编程助手（例如 Codex），由它按官方部署文档操作。
+Copy this prompt into an AI coding assistant with terminal access, such as Codex.
 
-> 请帮我部署 QuarkSave（<https://github.com/KennyXiang/QuarkSave>）。先检查目标机器与 Docker Compose 是否可用，阅读最新版 README 和 compose.yaml，使用 GHCR 镜像以及持久化数据目录。检测已有安装并保留其配置，首次安装使用交互式初始化。管理端口只绑定回环地址，远程通过 SSH 隧道访问。完成后检查容器健康状态和登录页，告诉我访问地址。需要设置密码或夸克 Cookie 时让我在本机终端或管理页面输入，避免把凭据写到聊天、命令历史或 GitHub。
+> Help me deploy QuarkSave (<https://github.com/KennyXiang/QuarkSave>). Check the target machine and Docker Compose availability, read the latest README and compose.yaml, and use the GHCR image with a persistent data directory. Detect existing installations and preserve their configuration. For a new installation, initialize the administrator interactively. Bind the management port to loopback and use an SSH tunnel for remote access. Verify container health and the login page, then give me the access URL. Ask me to enter passwords and Quark Cookies in my local terminal or the management page, keeping credentials out of the chat, shell history and GitHub.
 
-## 使用说明
+## Usage
 
-- 起始集数包含填写的那一集，填 0 可接收所有视频。支持数字开头、`S01E12`、`EP12`、`第十二话` 等常见命名。设置正数时，无法识别集数的视频会跳过。
-- 检查分享链接指向的目录，外层仅有一个文件夹时也会检查该文件夹。多季或多画质资源建议直接订阅对应子目录。
-- 转存保留文件名，已有同名视频会跳过。网络异常按退避间隔重试，提交记录保存在 SQLite 中。确认文件出现在目标目录后才计为成功。
-- 若回执丢失，服务至少等待十分钟并核对目录至少两次，再补存仍缺少的文件。夸克接口没有幂等键，极端延迟仍可能造成重复转存。
-- 请合理设置更新日和检查间隔，避免频繁访问夸克接口。仅转存自己有权访问和保存的内容。
+- The starting episode is inclusive. Use 0 to accept all supported video files. Common formats include leading digits, `S01E12`, `EP12` and Chinese episode markers such as `第十二话`. With a positive starting episode, files whose episode number cannot be recognized are skipped.
+- The service checks the shared directory, including a single wrapper folder when present. For shares containing different seasons or resolutions, subscribe to the corresponding subfolder.
+- Files keep their original names. Existing videos with the same name are skipped. Transient network failures are retried with backoff, and SQLite stores pending submissions. A save succeeds only after the destination files are confirmed.
+- If a submission response is lost, the service waits at least ten minutes and checks the destination at least twice before saving missing files again. Quark's API lacks an idempotency key, so extreme delays can still cause duplicates.
+- Choose reasonable update days and intervals to limit requests to Quark. Only save material you are entitled to access and retain.
 
-## 从上游迁移
+## Migrating from upstream
 
 ```bash
 python3 -m lite.config /path/to/old/quark_config.json ./data/config.json
 python3 -m ops.preview ./data/config.json
 ```
 
-迁移器支持单个账号、部分明确的旧集数规则及可转换为单个时间窗口的 cron 表达式。遇到不支持的规则会中止，需要手动核对并在管理页重新配置。迁移前请备份原始配置，预检只读取分享及目标目录。
+The migration utility supports a single account, a limited set of known legacy episode-filter rules, and cron expressions convertible into one daily window. Unsupported rules halt migration and require manual review and configuration. Back up the original configuration before migrating. The preview only reads the shared and destination directories.
 
-`data/config.json` 保存账号和订阅，`data/state.sqlite` 保存任务历史及恢复记录。请备份整个 `data` 目录，并妥善保护其中的凭据。更新时在原 Compose 目录执行 `docker compose pull && docker compose up -d --wait`。每次 `main` 更新通过测试后，GitHub Actions 自动发布 `latest` 和 `sha-<完整提交号>` 镜像标签。可在 `.env` 中设置 `QUARKSAVE_IMAGE=ghcr.io/kennyxiang/quarksave:sha-<提交号>` 以固定版本。仓库内 `ops/deploy.py` 是原个人部署使用的迁移和验收脚本，通用安装请参照上面的 Docker Compose 步骤。
+`data/config.json` stores credentials and subscriptions. `data/state.sqlite` stores run history and recovery records. Back up the entire `data` directory and protect the credentials it contains. To update, run `docker compose pull && docker compose up -d --wait` in the original Compose directory. GitHub Actions automatically publishes `latest` and `sha-<full commit SHA>` tags after tests pass on updates to `main`. Set `QUARKSAVE_IMAGE=ghcr.io/kennyxiang/quarksave:sha-<commit SHA>` in `.env` to pin a version. The repository's `ops/deploy.py` is a migration and verification script tailored to the original personal installation. For general installations, use the Docker Compose instructions above.
 
-## 开发与测试
+## Development and testing
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-测试使用模拟夸克接口和本地 HTTP 服务。提交更新前建议运行测试，并以 Git 提交号标记部署镜像。
+Tests use mocked Quark requests and a local HTTP server. Run tests before submitting changes and tag deployment images with their Git commit.
 
-## 许可证与致谢
+## License and credits
 
-本项目以 [GNU Affero General Public License v3.0](LICENSE) 发布，保留上游 [Cp0204/quark-auto-save](https://github.com/Cp0204/quark-auto-save) 的许可证、历史及来源信息。QuarkSave 是独立的社区衍生项目，夸克相关接口可能随时变化。
+QuarkSave is distributed under the [GNU Affero General Public License v3.0](LICENSE) and preserves the license, history and attribution of [Cp0204/quark-auto-save](https://github.com/Cp0204/quark-auto-save). It is an independent community derivative. Quark APIs may change over time.
