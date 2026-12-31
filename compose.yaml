@@ -1,0 +1,35 @@
+services:
+  quarksave:
+    image: ${QUARKSAVE_IMAGE:-ghcr.io/kennyxiang/quarksave:latest}
+    restart: unless-stopped
+    user: "${QUARK_UID:-1000}:${QUARK_GID:-1000}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 96m
+    cpus: 0.5
+    pids_limit: 40
+    stop_grace_period: 65s
+    environment:
+      LISTEN_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:${QUARK_PORT:-5005}:5005"
+    volumes:
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5005/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "2"

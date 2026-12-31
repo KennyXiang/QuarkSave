@@ -3,7 +3,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY lite /app/lite
 COPY LICENSE /app/LICENSE
-RUN chmod -R a+rX /app/lite && chmod a+r /app/LICENSE
+RUN apk add --no-cache tzdata && chmod -R a+rX /app/lite && chmod a+r /app/LICENSE
 USER 1000:1000
 EXPOSE 5005
 CMD ["python", "-m", "lite"]

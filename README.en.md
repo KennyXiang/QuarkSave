@@ -30,48 +30,22 @@ These measurements were collected using Docker statistics on the same Azure Linu
 
 During a run that included a real scheduled cloud transfer, the new container recorded a cgroup memory peak of 49.67 MiB. Actual usage varies with subscription count, directory size and network conditions.
 
-## Quick start
+## Docker Compose installation
 
-The following example uses Docker on Linux. Python 3.9+ is required to initialize local configuration.
-
-```bash
-git clone https://github.com/KennyXiang/QuarkSave.git
-cd QuarkSave
-docker build -t quarksave:local .
-```
-
-Create the initial configuration. Enter an administrator password interactively. The configuration file is created with mode 0600.
+The image is hosted on [GitHub Container Registry](https://github.com/KennyXiang/QuarkSave/pkgs/container/quarksave) for Linux amd64 and arm64. Install Docker and Docker Compose, then run these commands as a regular user.
 
 ```bash
-python3 - <<'PY'
-from getpass import getpass
-from lite.config import ConfigStore
-
-password = getpass("Admin password: ")
-if not password:
-    raise SystemExit("Admin password must not be empty")
-ConfigStore("./data/config.json").create({
-    "version": 1,
-    "cookie": "",
-    "webui": {"username": "admin", "password": password},
-    "timezone": "Asia/Shanghai",
-    "window": {"start": "20:00", "end": "20:15", "interval_minutes": 5},
-    "tasks": [],
-})
-PY
+mkdir -p quarksave
+cd quarksave
+curl -fsSLO https://raw.githubusercontent.com/KennyXiang/QuarkSave/main/compose.yaml
+mkdir -m 700 -p data
+printf 'QUARK_UID=%s\nQUARK_GID=%s\n' "$(id -u)" "$(id -g)" > .env
+docker compose pull
+docker compose run --rm quarksave python -m lite.init
+docker compose up -d --wait
 ```
 
-Start the container. The Linux host's time zone database is mounted read-only.
-
-```bash
-docker run -d --name quarksave --restart unless-stopped \
-  --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
-  --security-opt no-new-privileges:true --memory 96m --cpus 0.5 \
-  -p 127.0.0.1:5005:5005 -e LISTEN_HOST=0.0.0.0 \
-  -v "$PWD/data:/data" \
-  -v /usr/share/zoneinfo:/usr/share/zoneinfo:ro \
-  quarksave:local
-```
+Run initialization once to set an administrator password interactively. The default username is `admin`. For a different time zone, append `--timezone America/Los_Angeles` to the initialization command. The image includes time zone data. Configuration and job state persist in `./data`, and Compose defaults to a 96 MiB memory limit and 0.5 CPU.
 
 For a remote installation, establish an SSH tunnel from your computer.
 
@@ -80,6 +54,12 @@ ssh -N -L 5005:127.0.0.1:5005 user@your-server
 ```
 
 Open [http://127.0.0.1:5005](http://127.0.0.1:5005) and sign in with your configured account. Save and check your own Quark web Cookie in Settings (设置), then add subscriptions in the dashboard (currently in Chinese).
+
+## Install with an AI assistant
+
+Copy this prompt into an AI coding assistant with terminal access, such as Codex.
+
+> Help me deploy QuarkSave (https://github.com/KennyXiang/QuarkSave). Check the target machine and Docker Compose availability, read the latest README and compose.yaml, and use the GHCR image with a persistent data directory. Detect existing installations and preserve their configuration. For a new installation, initialize the administrator interactively. Bind the management port to loopback and use an SSH tunnel for remote access. Verify container health and the login page, then give me the access URL. Ask me to enter passwords and Quark Cookies in my local terminal or the management page, keeping credentials out of the chat, shell history and GitHub.
 
 ## Usage
 
@@ -98,7 +78,7 @@ python3 -m ops.preview ./data/config.json
 
 The migration utility supports a single account, a limited set of known legacy episode-filter rules, and cron expressions convertible into one daily window. Unsupported rules halt migration and require manual review and configuration. Back up the original configuration before migrating. The preview only reads the shared and destination directories.
 
-`data/config.json` stores credentials and subscriptions. `data/state.sqlite` stores run history and recovery records. Back up the entire `data` directory and protect the credentials it contains. To upgrade, build a new image, stop the old container and start the new one using the same data mount and options. The repository's `ops/deploy.py` is a migration and verification script tailored to the original personal installation. For general installations, use the quick-start commands above.
+`data/config.json` stores credentials and subscriptions. `data/state.sqlite` stores run history and recovery records. Back up the entire `data` directory and protect the credentials it contains. To update, run `docker compose pull && docker compose up -d --wait` in the original Compose directory. GitHub Actions automatically publishes `latest` and `sha-<full commit SHA>` tags after tests pass on updates to `main`. Set `QUARKSAVE_IMAGE=ghcr.io/kennyxiang/quarksave:sha-<commit SHA>` in `.env` to pin a version. The repository's `ops/deploy.py` is a migration and verification script tailored to the original personal installation. For general installations, use the Docker Compose instructions above.
 
 ## Development and testing
 

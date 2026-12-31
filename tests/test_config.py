@@ -4,6 +4,29 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from lite.config import ConfigStore, migrate, parse_legacy_schedule
+from lite.init import initialize
+
+
+class FreshInstallTest(unittest.TestCase):
+    def test_initial_config_is_private_and_never_overwritten(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'config.json'
+            initialize(path, 'test-password', 'Asia/Shanghai')
+            config = ConfigStore(path).load()
+            self.assertEqual(config['webui'], {'username': 'admin', 'password': 'test-password'})
+            self.assertEqual(config['cookie'], '')
+            self.assertEqual(config['tasks'], [])
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(FileExistsError):
+                initialize(path, 'different', 'UTC')
+            self.assertEqual(ConfigStore(path).load(), config)
+
+    def test_invalid_initialization_does_not_create_config(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'config.json'
+            with self.assertRaises(ValueError):
+                initialize(path, '', 'UTC')
+            self.assertFalse(path.exists())
 
 
 class MigrationTest(unittest.TestCase):

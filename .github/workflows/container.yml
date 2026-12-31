@@ -1,0 +1,75 @@
+name: Test and publish container
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build and test the container
+        run: |
+          docker build -t quarksave:ci .
+          docker run --rm --network none --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,size=8m \
+            -v "$PWD/tests:/tests:ro" quarksave:ci \
+            python -m unittest discover -s /tests -v
+      - name: Smoke-test a fresh Compose installation
+        env:
+          QUARKSAVE_IMAGE: quarksave:ci
+        run: |
+          export QUARK_UID="$(id -u)" QUARK_GID="$(id -g)"
+          install -d -m 700 data
+          printf 'ci-fixture-password\nci-fixture-password\n' | docker compose run --rm -T quarksave python -m lite.init
+          docker compose up -d --wait --wait-timeout 60
+          curl --fail --silent http://127.0.0.1:5005/ >/dev/null
+          docker compose run --rm -T quarksave python -c 'from pathlib import Path; from zoneinfo import ZoneInfo; assert (Path("/data/config.json").stat().st_mode & 0o777) == 0o600; ZoneInfo("Asia/Shanghai")'
+      - name: Clean up test containers
+        if: always()
+        run: docker compose down
+        env:
+          QUARKSAVE_IMAGE: quarksave:ci
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/kennyxiang/quarksave:latest
+            ghcr.io/kennyxiang/quarksave:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/KennyXiang/QuarkSave
+            org.opencontainers.image.description=Video media auto-save for Quark Drive
+            org.opencontainers.image.licenses=AGPL-3.0
+            org.opencontainers.image.revision=${{ github.sha }}

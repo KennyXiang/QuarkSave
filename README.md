@@ -30,48 +30,22 @@
 
 一次包含真实定时转存的运行中，新版容器的 cgroup 内存峰值为 49.67 MiB。具体占用取决于任务数量、文件目录规模和网络情况。
 
-## 快速开始
+## Docker Compose 部署
 
-以下示例适用于 Linux 上的 Docker，需安装 Python 3.9+（用于生成本地配置）。
-
-```bash
-git clone https://github.com/KennyXiang/QuarkSave.git
-cd QuarkSave
-docker build -t quarksave:local .
-```
-
-首次运行时生成配置。密码会在终端交互输入，配置文件默认权限为 0600。
+镜像托管在 [GitHub Container Registry](https://github.com/KennyXiang/QuarkSave/pkgs/container/quarksave)，支持 Linux amd64 和 arm64。安装 Docker 和 Docker Compose 后，在普通用户终端执行以下命令即可获取部署配置。
 
 ```bash
-python3 - <<'PY'
-from getpass import getpass
-from lite.config import ConfigStore
-
-password = getpass("Admin password: ")
-if not password:
-    raise SystemExit("Admin password must not be empty")
-ConfigStore("./data/config.json").create({
-    "version": 1,
-    "cookie": "",
-    "webui": {"username": "admin", "password": password},
-    "timezone": "Asia/Shanghai",
-    "window": {"start": "20:00", "end": "20:15", "interval_minutes": 5},
-    "tasks": [],
-})
-PY
+mkdir -p quarksave
+cd quarksave
+curl -fsSLO https://raw.githubusercontent.com/KennyXiang/QuarkSave/main/compose.yaml
+mkdir -m 700 -p data
+printf 'QUARK_UID=%s\nQUARK_GID=%s\n' "$(id -u)" "$(id -g)" > .env
+docker compose pull
+docker compose run --rm quarksave python -m lite.init
+docker compose up -d --wait
 ```
 
-启动容器。Linux 宿主机的时区数据库以只读方式挂载。
-
-```bash
-docker run -d --name quarksave --restart unless-stopped \
-  --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
-  --security-opt no-new-privileges:true --memory 96m --cpus 0.5 \
-  -p 127.0.0.1:5005:5005 -e LISTEN_HOST=0.0.0.0 \
-  -v "$PWD/data:/data" \
-  -v /usr/share/zoneinfo:/usr/share/zoneinfo:ro \
-  quarksave:local
-```
+初始化仅需执行一次，交互设置管理员密码，默认用户名为 `admin`。如需其他时区，初始化命令可追加 `--timezone America/Los_Angeles`。镜像已包含时区数据库。配置和任务记录持久化在 `./data`，Compose 默认限制内存为 96 MiB、CPU 为 0.5 核。
 
 如果部署在远程服务器，在本地终端建立 SSH 隧道。
 
@@ -80,6 +54,12 @@ ssh -N -L 5005:127.0.0.1:5005 user@your-server
 ```
 
 打开 [http://127.0.0.1:5005](http://127.0.0.1:5005)，使用配置时设置的账号登录。在设置页保存自己的夸克网页 Cookie 并检查有效性，然后添加订阅。
+
+## 让 AI 帮你安装
+
+将下面这段提示词复制到具有终端权限的 AI 编程助手（例如 Codex），由它按官方部署文档操作。
+
+> 请帮我部署 QuarkSave（https://github.com/KennyXiang/QuarkSave）。先检查目标机器与 Docker Compose 是否可用，阅读最新版 README 和 compose.yaml，使用 GHCR 镜像以及持久化数据目录。检测已有安装并保留其配置，首次安装使用交互式初始化。管理端口只绑定回环地址，远程通过 SSH 隧道访问。完成后检查容器健康状态和登录页，告诉我访问地址。需要设置密码或夸克 Cookie 时让我在本机终端或管理页面输入，避免把凭据写到聊天、命令历史或 GitHub。
 
 ## 使用说明
 
@@ -98,7 +78,7 @@ python3 -m ops.preview ./data/config.json
 
 迁移器支持单个账号、部分明确的旧集数规则及可转换为单个时间窗口的 cron 表达式。遇到不支持的规则会中止，需要手动核对并在管理页重新配置。迁移前请备份原始配置，预检只读取分享及目标目录。
 
-`data/config.json` 保存账号和订阅，`data/state.sqlite` 保存任务历史及恢复记录。请备份整个 `data` 目录，并妥善保护其中的凭据。构建新镜像后可以停止旧容器，使用相同的数据挂载与启动参数重新启动。仓库内 `ops/deploy.py` 是原个人部署使用的迁移和验收脚本，通用安装请参照快速开始。
+`data/config.json` 保存账号和订阅，`data/state.sqlite` 保存任务历史及恢复记录。请备份整个 `data` 目录，并妥善保护其中的凭据。更新时在原 Compose 目录执行 `docker compose pull && docker compose up -d --wait`。每次 `main` 更新通过测试后，GitHub Actions 自动发布 `latest` 和 `sha-<完整提交号>` 镜像标签。可在 `.env` 中设置 `QUARKSAVE_IMAGE=ghcr.io/kennyxiang/quarksave:sha-<提交号>` 以固定版本。仓库内 `ops/deploy.py` 是原个人部署使用的迁移和验收脚本，通用安装请参照上面的 Docker Compose 步骤。
 
 ## 开发与测试
 
